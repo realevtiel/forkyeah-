@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 130" fill="#f3b3cb">
+<defs><path id="s" d="M0 -13Q1 -1 8 0Q1 1 0 13Q-1 1 -8 0Q-1 -1 0 -13"/></defs>
+<use href="#s" x="28" y="89"/><use href="#s" x="77" y="42"/><use href="#s" x="238" y="66"/><use href="#s" x="192" y="17"/><use href="#s" x="278" y="101"/>
+<path d="M254 7a25 25 0 1 0 24 35Q243 48 254 7" />
+<g fill="#100e16" stroke="#edabca" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+<path d="M98 124Q72 106 91 76L94 26Q96 17 128 51Q148 45 169 51Q202 16 204 26L207 76Q225 111 197 124Z"/>
+<path fill="#b87594" stroke="none" d="M101 41L118 56L100 65M197 41L181 56L198 65"/>
+<path d="M110 92q8 -12 17 0m43 0q8 -12 17 0M139 102q5 6 10 -2q5 8 10 2M95 98l-27 -5m26 12l-26 6m134 -13l27 -5m-26 12l26 6" fill="none"/>
+<path fill="#eda9c1" d="M146 97h6l-3 3zM149 46Q117 15 126 57L149 49Q179 69 173 32Q170 28 149 46"/>
+<circle cx="149" cy="47" r="6" fill="#a85b86"/>
+<path d="M90 128c-10 -24 38 -27 33 0zM175 128c-6 -24 41 -27 34 0zM101 127v-6m10 6v-6m76 6v-6m10 6v-6"/>
+</g><g fill="#df88ac"><ellipse cx="117" cy="101" rx="7" ry="3"/><ellipse cx="181" cy="101" rx="7" ry="3"/><circle cx="47" cy="58" r="2"/><circle cx="217" cy="29" r="2"/><circle cx="253" cy="92" r="2"/></g></svg>

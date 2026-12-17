@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#241727"/>
+  <path fill="#ffbdd6" d="M32 7C18 7 8 16 8 30c0 9 4 14 12 16v6q0 5 5 5h14q5 0 5-5v-6c8-2 12-7 12-16C56 16 46 7 32 7Z"/>
+  <g fill="#241727">
+    <path id="heart" d="M22 38C7 29 18 20 22 27c5-7 15 2 0 11Z"/>
+    <use href="#heart" x="20"/>
+    <path d="M29 43q3-10 6 0Z"/>
+  </g>
+  <path d="M28 52v6m8-6v6" stroke="#241727" stroke-width="3" stroke-linecap="round"/>
+</svg>
