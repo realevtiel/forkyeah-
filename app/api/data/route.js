@@ -1,15 +1,24 @@
 import { prepare, units } from "../../shopping";
 import { english } from "./english";
-import { MongoClient } from "mongodb";
+export const runtime = "nodejs";
 import fs from "node:fs";
 import { initial } from "../../seed";
 export const dynamic = "force-dynamic";
 const file = ".data/kitchen.json";
 async function data(next) {
-  if (process.env.MONGODB_URI) {
-    const client = (globalThis.kitchenClient ??= new MongoClient(
-      process.env.MONGODB_URI,
-    ));
+  const raw = process.env.MONGODB_URI?.trim();
+  if (!raw && process.env.VERCEL) throw new Error("DB_NOT_CONFIGURED");
+  if (raw) {
+    const uri = raw
+      .replace(/^MONGODB_URI\s*=\s*/, "")
+      .replace(/^(['"])(.*)\1$/, "$2")
+      .trim();
+    if (!/^mongodb(\+srv)?:\/\//.test(uri)) throw new Error("DB_URI_INVALID");
+    const { MongoClient } = await import("mongodb");
+    const client = (globalThis.kitchenClient ??= new MongoClient(uri, {
+      serverSelectionTimeoutMS: 8000,
+      maxPoolSize: 5,
+    }));
     const c = client.db().collection("kitchen");
     if (next) {
       const result = await c.replaceOne(
@@ -18,6 +27,11 @@ async function data(next) {
       );
       return result.matchedCount ? next : null;
     }
+    const existing = await c.findOne(
+      { _id: "shared" },
+      { projection: { _id: 0 } },
+    );
+    if (existing) return existing;
     await c.updateOne(
       { _id: "shared" },
       { $setOnInsert: initial },
@@ -35,13 +49,53 @@ async function data(next) {
   fs.renameSync(file + ".tmp", file);
   return next;
 }
+function failure(e) {
+  let code = "DATA_ERROR";
+  if (["DB_NOT_CONFIGURED", "DB_URI_INVALID"].includes(e.message))
+    code = e.message;
+  else if (e.name === "MongoParseError" || e.code === "ERR_INVALID_URL")
+    code = "DB_URI_INVALID";
+  else if (e.code === 18 || /authenticat|bad auth/i.test(e.message))
+    code = "DB_AUTH";
+  else if (e.code === 13) code = "DB_PERMISSION";
+  else if (["ENOTFOUND", "EAI_AGAIN", "ENODATA", "ESERVFAIL"].includes(e.code))
+    code = "DB_DNS";
+  else if (
+    e.name === "MongoServerSelectionError" ||
+    e.name === "MongoNetworkError"
+  )
+    code = "DB_CONNECTION";
+  else if (
+    ["MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND"].includes(e.code) ||
+    /external module/.test(e.message)
+  )
+    code = "DB_DRIVER";
+  else if (e.name?.startsWith("Mongo")) code = "DB_OPERATION";
+  console.error("Kitchen API", code);
+  return Response.json(
+    { error: code },
+    { status: 503, headers: { "Cache-Control": "no-store" } },
+  );
+}
 export async function GET() {
-  return Response.json(prepare(english(await data())));
+  try {
+    return Response.json(prepare(english(await data())));
+  } catch (e) {
+    return failure(e);
+  }
 }
 const strings = (a) =>
   Array.isArray(a) &&
   a.every((s) => typeof s === "string" && s.trim() && s.length <= 150);
 export async function PUT(req) {
+  try {
+    return await write(req);
+  } catch (e) {
+    if (e instanceof SyntaxError) return new Response(null, { status: 400 });
+    return failure(e);
+  }
+}
+async function write(req) {
   if (!req.headers.get("content-type")?.startsWith("application/json"))
     return new Response(null, { status: 415 });
   const {

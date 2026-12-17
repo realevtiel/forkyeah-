@@ -45,8 +45,12 @@ export default function Home() {
     async function load() {
       try {
         const res = await fetch("/api/data");
-        if (!res.ok) throw Error();
         const value = await res.json();
+        if (!res.ok) {
+          E("Couldn’t load recipes. " + (value?.error || "Please retry."));
+          return;
+        }
+        E((old) => (old.startsWith("Couldn’t load recipes.") ? "" : old));
         set((old) => (!old || old.version < value.version ? value : old));
       } catch {
         E("Couldn’t load recipes. Check your connection.");
