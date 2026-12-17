@@ -249,7 +249,7 @@ export default function Home() {
         <section>
           <h1>
             {["Recipe book", "Our pantry", "Shopping list"][page]}{" "}
-            <Skull className="titleSkull" aria-hidden="true" />
+            <img className="titleSkull" src="/icon.svg" alt="" />
           </h1>
           <p>
             {
