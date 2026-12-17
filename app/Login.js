@@ -24,9 +24,9 @@ export default function Login() {
       }
       E(
         r.status === 401
-          ? "Check your profile and password."
+          ? "Check your profile and PIN."
           : r.status === 429
-            ? "Too many attempts. Try again in five minutes."
+            ? "Too many attempts. Try again at the start of the next hour (UTC)."
             : "Can’t sign in right now. Please try again.",
       );
     } catch {
@@ -51,6 +51,7 @@ export default function Login() {
                 aria-pressed={n === name}
                 onClick={() => {
                   choose(n);
+                  show(false);
                   E("");
                 }}
               >
@@ -65,11 +66,12 @@ export default function Login() {
             value={name}
             name="username"
           />
-          <label htmlFor="pw">Password</label>
+          <label htmlFor="pw">PIN</label>
           <div className="password">
             <input
               key={name}
               id="pw"
+              inputMode="numeric"
               required
               type={visible ? "text" : "password"}
               autoComplete="current-password"
@@ -78,7 +80,7 @@ export default function Login() {
             />
             <button
               type="button"
-              aria-label={visible ? "Hide password" : "Show password"}
+              aria-label={visible ? "Hide PIN" : "Show PIN"}
               onClick={() => show(!visible)}
             >
               {visible ? <EyeOff size={18} /> : <Eye size={18} />}

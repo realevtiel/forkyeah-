@@ -25,7 +25,7 @@ export async function setup(credentials) {
         salt,
         hash: (await derive(credentials[name], salt)).toString("hex"),
         sessions: [],
-        attempts: 0,
+        loginCount: 0,
       };
     }),
   );
@@ -66,22 +66,22 @@ export async function login(name, pw) {
   const db = await database(),
     users = db?.collection("fork_users"),
     now = Date.now(),
-    windowId = Math.floor(now / 300000);
+    loginHour = Math.floor(now / 3600000);
   let u;
   if (users) {
     u = await users.findOneAndUpdate(
       {
         _id: name,
-        $or: [{ windowId: { $ne: windowId } }, { attempts: { $lt: 10 } }],
+        $or: [{ loginHour: { $ne: loginHour } }, { loginCount: { $lt: 5 } }],
       },
       [
         {
           $set: {
-            windowId,
-            attempts: {
+            loginHour,
+            loginCount: {
               $cond: [
-                { $eq: ["$windowId", windowId] },
-                { $add: ["$attempts", 1] },
+                { $eq: ["$loginHour", loginHour] },
+                { $add: ["$loginCount", 1] },
                 1,
               ],
             },
@@ -93,12 +93,12 @@ export async function login(name, pw) {
   } else {
     const list = local();
     u = list.find((x) => x._id === name);
-    if (u.windowId !== windowId) {
-      u.windowId = windowId;
-      u.attempts = 0;
+    if (u.loginHour !== loginHour) {
+      u.loginHour = loginHour;
+      u.loginCount = 0;
     }
-    if (u.attempts >= 10) return false;
-    u.attempts++;
+    if (u.loginCount >= 5) return false;
+    u.loginCount++;
     persist(list);
   }
   if (!u) return false;
@@ -110,14 +110,14 @@ export async function login(name, pw) {
     await users.updateOne(
       { _id: name, hash: u.hash },
       {
-        $set: { attempts: 0 },
+        $set: { loginCount: 0 },
         $push: { sessions: { $each: [session], $slice: -12 } },
       },
     );
   else {
     const list = local(),
       user = list.find((x) => x._id === name);
-    user.attempts = 0;
+    user.loginCount = 0;
     user.sessions = [...user.sessions, session].slice(-12);
     persist(list);
   }
