@@ -1,3 +1,5 @@
+import { database } from "../../db.mjs";
+import { current, cookieName } from "../../access.mjs";
 import { prepare, units } from "../../shopping";
 import { english } from "./english";
 export const runtime = "nodejs";
@@ -6,20 +8,9 @@ import { initial } from "../../seed";
 export const dynamic = "force-dynamic";
 const file = ".data/kitchen.json";
 async function data(next) {
-  const raw = process.env.MONGODB_URI?.trim();
-  if (!raw && process.env.VERCEL) throw new Error("DB_NOT_CONFIGURED");
-  if (raw) {
-    const uri = raw
-      .replace(/^MONGODB_URI\s*=\s*/, "")
-      .replace(/^(['"])(.*)\1$/, "$2")
-      .trim();
-    if (!/^mongodb(\+srv)?:\/\//.test(uri)) throw new Error("DB_URI_INVALID");
-    const { MongoClient } = await import("mongodb");
-    const client = (globalThis.kitchenClient ??= new MongoClient(uri, {
-      serverSelectionTimeoutMS: 8000,
-      maxPoolSize: 5,
-    }));
-    const c = client.db().collection("kitchen");
+  const db = await database();
+  if (db) {
+    const c = db.collection("kitchen");
     if (next) {
       const result = await c.replaceOne(
         { _id: "shared", version: next.version - 1 },
@@ -77,9 +68,13 @@ function failure(e) {
     { status: 503, headers: { "Cache-Control": "no-store" } },
   );
 }
-export async function GET() {
+export async function GET(req) {
   try {
-    return Response.json(prepare(english(await data())));
+    const user = await current(req.cookies.get(cookieName)?.value);
+    if (!user) return Response.json({ error: "SIGN_IN" }, { status: 401 });
+    return Response.json(prepare(english(await data())), {
+      headers: { "Cache-Control": "private, no-store", "X-Profile": user },
+    });
   } catch (e) {
     return failure(e);
   }
@@ -89,13 +84,17 @@ const strings = (a) =>
   a.every((s) => typeof s === "string" && s.trim() && s.length <= 150);
 export async function PUT(req) {
   try {
-    return await write(req);
+    const user = await current(req.cookies.get(cookieName)?.value);
+    if (!user) return new Response(null, { status: 401 });
+    if (req.headers.get("x-profile") !== user)
+      return new Response(null, { status: 403 });
+    return await write(req, user);
   } catch (e) {
     if (e instanceof SyntaxError) return new Response(null, { status: 400 });
     return failure(e);
   }
 }
-async function write(req) {
+async function write(req, user) {
   if (!req.headers.get("content-type")?.startsWith("application/json"))
     return new Response(null, { status: 415 });
   const {
@@ -141,6 +140,13 @@ async function write(req) {
     )
   )
     return new Response(null, { status: 400 });
+  const existing = await data();
+  if (version !== existing.version + 1)
+    return Response.json(null, { status: 409 });
+  const other = user === "Alex" ? "b" : "a";
+  const ratings = new Map(existing.recipes.map((r) => [r.id, r[other]]));
+  if (recipes.some((r) => r[other] !== (ratings.get(r.id) ?? 0)))
+    return new Response(null, { status: 403 });
   const saved = await data(
     prepare({
       version,
