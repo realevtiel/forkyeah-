@@ -3,6 +3,7 @@ import { amount, units } from "./shopping";
 import { food, icon } from "./icons";
 import { useState, useEffect } from "react";
 import {
+  MessageCircleHeart,
   LogOut,
   Skull,
   BookOpen,
@@ -81,9 +82,11 @@ export default function Kitchen({ user }) {
     const next = { ...d, catalog: all, ...change, version: d.version + 1 };
     next.checked = next.checked.filter(
       (x) =>
-        next.recipes.some(
+        next.extras?.some(([name]) => name === x) ||
+        (next.recipes.some(
           (r) => next.plan.includes(r.id) && r.items.includes(x),
-        ) && !next.pantry.includes(x),
+        ) &&
+          !next.pantry.includes(x)),
     );
     try {
       const res = await fetch("/api/data", {
@@ -103,6 +106,7 @@ export default function Kitchen({ user }) {
       if (!res.ok) throw Error("Couldn’t save changes. Check the fields.");
       set(await res.json());
       M(null);
+      return true;
     } catch (e) {
       E(e.message);
     } finally {
@@ -110,9 +114,10 @@ export default function Kitchen({ user }) {
     }
   }
   if (!d) return <main>{error || "Loading recipes…"}</main>;
-  const { recipes, pantry, plan, checked } = d;
+  const { recipes, pantry, plan, checked, extras = [] } = d;
   const all = unique([
     ...(d.catalog || []),
+    ...extras.map(([x]) => x),
     ...(!d.catalog ? ["Steak", "Ground beef"] : []),
     ...recipes.flatMap((r) => r.items),
     ...pantry,
@@ -123,7 +128,9 @@ export default function Kitchen({ user }) {
   const types = unique(recipes.map((r) => r.type));
   const selected = recipes.filter((r) => plan.includes(r.id));
   const ingredients = unique(selected.flatMap((r) => r.items));
-  const missing = ingredients.filter((x) => !have(x));
+  const missing = d.shopping
+    .filter((row) => !row.inPantry)
+    .map((row) => row.name);
   const qty = (x) => d.shopping?.find((row) => row.name === x)?.quantity;
   const list =
     selected.map((r) => r.name).join(", ") +
@@ -132,7 +139,8 @@ export default function Kitchen({ user }) {
       .map((x) => (checked.includes(x) ? "☑ " : "☐ ") + x + " — " + qty(x))
       .join("\n") +
     "\n\nIn the pantry\n" +
-    ingredients.filter(have).join(", ");
+    ingredients.filter(have).join(", ") +
+    (d.note ? "\n\nShared note\n" + d.note : "");
   const shown = recipes
     .filter(
       (r) =>
@@ -205,6 +213,19 @@ export default function Kitchen({ user }) {
     if (!items.length) return E("Select at least one ingredient.");
     if (page === 1)
       return save({ icons, catalog, pantry: unique([...pantry, ...items]) });
+    if (page === 2) {
+      const additions = items.map((x, i) => [
+        x,
+        Number(f["amount" + i]),
+        f["unit" + i],
+      ]);
+      return save({
+        catalog,
+        icons,
+        extras: [...extras, ...additions],
+        checked: checked.filter((x) => !items.includes(x)),
+      });
+    }
     const r = {
       a: 0,
       b: 0,
@@ -259,7 +280,11 @@ export default function Kitchen({ user }) {
           <div className="account">
             <button className="pink" onClick={() => M({})}>
               <Plus size={19} />
-              {page === 1 ? "Add ingredient" : "Add recipe"}
+              {page === 2
+                ? "Add items"
+                : page === 1
+                  ? "Add ingredient"
+                  : "Add recipe"}
             </button>
             <button
               className="signout"
@@ -293,7 +318,7 @@ export default function Kitchen({ user }) {
               [
                 "What shall we cook today?",
                 "Switch on the ingredients you have at home.",
-                "Your recipes and shopping list are saved automatically.",
+                "Add groceries, check off purchases and leave a note.",
               ][page]
             }
           </p>
@@ -425,9 +450,18 @@ export default function Kitchen({ user }) {
             flip={(x) => save({ pantry: toggle(pantry, x) })}
           />
         )}
-        {page === 2 &&
-          (selected.length ? (
+        {page === 2 && (
+          <div className="shoppingLayout">
             <article className="panel">
+              <div className="line">
+                <h2>
+                  To buy · {missing.filter((x) => !checked.includes(x)).length}
+                </h2>
+                <button className="addItems" onClick={() => M({})}>
+                  <Plus size={16} />
+                  Add items
+                </button>
+              </div>
               <div className="chips">
                 {selected.map((r) => (
                   <button
@@ -440,27 +474,52 @@ export default function Kitchen({ user }) {
                   </button>
                 ))}
               </div>
-              <h2>To buy · {missing.length - checked.length}</h2>
+              {!missing.length && (
+                <p>
+                  {selected.length
+                    ? "You have everything for these recipes."
+                    : "Add groceries here or tap a photo in Recipes."}
+                </p>
+              )}
               {missing.map((x) => (
-                <label key={x} className="row">
-                  <input
-                    type="checkbox"
-                    checked={checked.includes(x)}
-                    onChange={() => save({ checked: toggle(checked, x) })}
-                  />
-                  <Food x={x} icons={d.icons} /> {x}
-                  <strong>{qty(x)}</strong>
-                </label>
-              ))}
-              <h2>In the pantry</h2>
-              <p>
-                {ingredients.filter(have).map((x) => (
-                  <span className="stock" key={x}>
+                <div key={x} className="buyItem">
+                  <label className="row">
+                    <input
+                      type="checkbox"
+                      checked={checked.includes(x)}
+                      onChange={() => save({ checked: toggle(checked, x) })}
+                    />
                     <Food x={x} icons={d.icons} /> {x}
-                  </span>
-                ))}
-                {!ingredients.some(have) && "Nothing yet"}
-              </p>
+                    <strong>{qty(x)}</strong>
+                  </label>
+                  {extras.some(([n]) => n === x) && (
+                    <button
+                      className="removeExtra"
+                      title={"Remove manually added " + x}
+                      onClick={() =>
+                        save({
+                          extras: extras.filter(([n]) => n !== x),
+                          checked: checked.filter((n) => n !== x),
+                        })
+                      }
+                    >
+                      <X size={17} />
+                    </button>
+                  )}
+                </div>
+              ))}
+              {ingredients.some(have) && (
+                <>
+                  <h2>In the pantry</h2>
+                  <p>
+                    {ingredients.filter(have).map((x) => (
+                      <span className="stock" key={x}>
+                        <Food x={x} icons={d.icons} /> {x}
+                      </span>
+                    ))}
+                  </p>
+                </>
+              )}
               <div className="chips">
                 <a
                   className="pink"
@@ -490,7 +549,11 @@ export default function Kitchen({ user }) {
                   <button
                     className="control"
                     onClick={() =>
-                      save({ pantry: unique([...pantry, ...checked]) })
+                      save({
+                        pantry: unique([...pantry, ...checked]),
+                        extras: extras.filter(([n]) => !checked.includes(n)),
+                        checked: [],
+                      })
                     }
                   >
                     Move to pantry
@@ -498,9 +561,9 @@ export default function Kitchen({ user }) {
                 )}
               </div>
             </article>
-          ) : (
-            <a href="#">Tap a recipe photo to add it here →</a>
-          ))}
+            <ShoppingNote value={d.note || ""} save={save} busy={busy} />
+          </div>
+        )}
         <div className="endMark" aria-hidden="true">
           <Skull size={23} />
         </div>
@@ -530,17 +593,19 @@ export default function Kitchen({ user }) {
             >
               <div className="line">
                 <h2>
-                  {page === 1
-                    ? "Add to pantry"
-                    : modal.id
-                      ? "Edit recipe"
-                      : "New recipe"}
+                  {page === 2
+                    ? "Add to shopping list"
+                    : page === 1
+                      ? "Add to pantry"
+                      : modal.id
+                        ? "Edit recipe"
+                        : "New recipe"}
                 </h2>
                 <button type="button" onClick={() => M(null)}>
                   <X />
                 </button>
               </div>
-              {page !== 1 && (
+              {page === 0 && (
                 <>
                   {[
                     ["name", "Recipe name"],
@@ -906,6 +971,9 @@ function IngredientEditor({ original, all, d, save, busy, close }) {
       catalog: replace(all),
       pantry: replace(d.pantry),
       checked: replace(d.checked),
+      extras: (d.extras || [])
+        .filter(([x]) => !remove || x !== original)
+        .map(([x, n, u]) => [x === original ? name : x, n, u]),
       icons,
       recipes: d.recipes.map((r) => ({
         ...r,
@@ -994,5 +1062,65 @@ function IngredientEditor({ original, all, d, save, busy, close }) {
         </div>
       )}
     </form>
+  );
+}
+
+function ShoppingNote({ value, save, busy }) {
+  const [draft, edit] = useState(null);
+  const changed = draft && draft.base !== value;
+  return (
+    <article className="panel sharedNote">
+      <h2>
+        <MessageCircleHeart size={22} />
+        Shared note
+      </h2>
+      {draft === null ? (
+        <>
+          <p>{value || "Leave a message for your next grocery run."}</p>
+          <button
+            className="control"
+            onClick={() => edit({ base: value, text: value })}
+          >
+            <Pencil size={16} />
+            {value ? "Edit note" : "Add note"}
+          </button>
+        </>
+      ) : (
+        <>
+          <textarea
+            aria-label="Shared note"
+            autoFocus
+            maxLength={1500}
+            placeholder="Anything else we need?"
+            value={draft.text}
+            onChange={(e) => edit({ ...draft, text: e.target.value })}
+          />
+          {changed && (
+            <p role="alert">
+              The note changed on another device. Cancel to see the latest
+              version, or replace it with your text.
+            </p>
+          )}
+          <div className="line">
+            <button type="button" onClick={() => edit(null)}>
+              Cancel
+            </button>
+            <button
+              className="pink"
+              disabled={busy || (!value && !draft.text.trim())}
+              onClick={async () => {
+                if (await save({ note: draft.text.trim() })) edit(null);
+              }}
+            >
+              {!draft.text.trim()
+                ? "Clear note"
+                : changed
+                  ? "Replace note"
+                  : "Save note"}
+            </button>
+          </div>
+        </>
+      )}
+    </article>
   );
 }

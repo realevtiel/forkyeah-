@@ -1071,3 +1071,70 @@ summary {
     font-size: 19px;
   }
 }
+.shoppingLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  gap: 22px;
+  align-items: start;
+  margin: 26px 0;
+}
+.shoppingLayout .panel {
+  margin: 0;
+  max-width: none;
+  min-width: 0;
+}
+.shoppingLayout h2:first-child {
+  margin: 0;
+}
+.shoppingLayout .addItems,
+.sharedNote h2 svg {
+  color: var(--pink);
+}
+.buyItem,
+.sharedNote h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.buyItem .row {
+  flex: 1;
+  min-width: 0;
+}
+.buyItem .removeExtra {
+  padding: 6px;
+  color: #edbbd4;
+}
+.sharedNote {
+  background: linear-gradient(140deg, #392838, #28222f);
+}
+.sharedNote p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  font-size: 16px;
+  color: #f1dcec;
+  margin: 16px 0 20px;
+}
+.sharedNote textarea {
+  margin: 18px 0;
+  resize: vertical;
+  min-height: 140px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.sharedNote .control {
+  align-self: flex-start;
+}
+@media (max-width: 850px) {
+  .shoppingLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .buyItem .row {
+    font-size: 14px;
+  }
+  .buyItem strong {
+    white-space: normal;
+    max-width: 40%;
+  }
+}

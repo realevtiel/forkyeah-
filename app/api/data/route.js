@@ -105,8 +105,23 @@ async function write(req, user) {
     plan,
     checked,
     icons = [],
+    extras,
+    note,
   } = await req.json();
   if (
+    (note !== undefined && (typeof note !== "string" || note.length > 1500)) ||
+    (extras !== undefined &&
+      (!Array.isArray(extras) ||
+        !extras.every(
+          (a) =>
+            Array.isArray(a) &&
+            a.length === 3 &&
+            strings([a[0]]) &&
+            Number.isFinite(a[1]) &&
+            a[1] > 0 &&
+            a[1] <= 1000000 &&
+            units.includes(a[2]),
+        ))) ||
     !Array.isArray(icons) ||
     !icons.every(
       (pair) => strings(pair) && pair.length === 2 && pair[1].length <= 12,
@@ -154,6 +169,8 @@ async function write(req, user) {
       pantry,
       catalog,
       icons,
+      extras: extras ?? existing.extras ?? [],
+      note: note ?? existing.note ?? "",
       plan,
       checked,
     }),

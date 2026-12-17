@@ -63,9 +63,12 @@ export function prepare(d) {
     return { ...r, items, amounts: items.map((x) => [x, ...amount(r, x)]) };
   });
   const chosen = recipes.filter((r) => d.plan.includes(r.id));
+  const extras = d.extras ?? [];
+  const extraNames = new Set(extras.map(([name]) => name));
   const totals = new Map();
-  for (const r of chosen)
+  for (const r of [...chosen, { amounts: extras }])
     for (const [name, n, unit] of r.amounts) {
+      if (r.id && d.pantry.includes(name) && extraNames.has(name)) continue;
       const [factor, u] = { kg: [1000, "g"], L: [1000, "ml"], lb: [16, "oz"] }[
         unit
       ] || [1, unit];
@@ -82,8 +85,8 @@ export function prepare(d) {
         " " +
         (n > 1 && ["clove", "slice", "pack", "cup"].includes(u) ? u + "s" : u),
     ).join(" + "),
-    inPantry: d.pantry.includes(name),
+    inPantry: d.pantry.includes(name) && !extraNames.has(name),
     checked: d.checked.includes(name),
   }));
-  return { ...d, recipes, shopping };
+  return { ...d, recipes, shopping, extras, note: d.note ?? "" };
 }
